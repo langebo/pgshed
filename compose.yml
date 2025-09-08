@@ -1,0 +1,24 @@
+services:
+  postgres:
+    build: .
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    volumes:
+      - ./scripts/002-enable-pgcron.sql:/docker-entrypoint-initdb.d/002-enable-pgcron.sql
+      - ./scripts/003-create-job-table.sql:/docker-entrypoint-initdb.d/003-create-job-table.sql
+    ports:
+      - "5432:5432"
+
+  pgadmin:
+    image: dpage/pgadmin4:9.7.0
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@admin.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_LISTEN_PORT: 15432
+    ports:
+      - 15432:15432
+    volumes:
+      - ./scripts/pgadmin-servers.json:/pgadmin4/servers.json
+    depends_on:
+      - postgres
