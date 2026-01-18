@@ -11,14 +11,43 @@ services:
       - "5432:5432"
 
   pgadmin:
-    image: dpage/pgadmin4:9.7.0
+    image: dpage/pgadmin4:9.11.0
     environment:
       PGADMIN_DEFAULT_EMAIL: admin@admin.com
       PGADMIN_DEFAULT_PASSWORD: admin
       PGADMIN_LISTEN_PORT: 15432
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
     ports:
       - 15432:15432
-    volumes:
-      - ./scripts/pgadmin-servers.json:/pgadmin4/servers.json
     depends_on:
       - postgres
+    configs:
+      - source: pgadmin-pgpass
+        target: /config/pgpass
+        uid: "5050"
+        gid: "5050"
+        mode: 0400
+      - source: pgadmin-servers
+        target: /pgadmin4/servers.json
+        mode: 0444
+
+configs:
+  pgadmin-pgpass:
+    content: |
+      postgres:5432:*:postgres:postgres
+  pgadmin-servers:
+    content: |
+      {
+        "Servers": {
+          "1": {
+            "Name": "Local Postgres",
+            "Group": "Servers",
+            "Host": "postgres",
+            "Port": 5432,
+            "MaintenanceDB": "postgres",
+            "Username": "postgres",
+            "PassFile": "/config/pgpass"
+          }
+        }
+      }
