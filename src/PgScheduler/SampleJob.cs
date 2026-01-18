@@ -1,14 +1,20 @@
 namespace PgScheduler;
 
-public class SampleJob : IJob
+public class SampleJob(ILogger<SampleJob> logger) : IJob
 {
     public string Name => "SampleJob";
 
-    public string CronExpression => "30 seconds";
+    public string CronExpression => "5 seconds";
 
     public Task ExecuteAsync(CancellationToken cancellationToken)
     {
-        Console.WriteLine($"SampleJob executed at {DateTime.UtcNow}");
+        if (Random.Shared.NextDouble() > 0.7)
+        {
+            throw new Exception("SampleJob failed randomly");
+        }
+
+
+        logger.LogInformation($"SampleJob executed at {DateTime.UtcNow}");
         return Task.CompletedTask;
     }
 }
