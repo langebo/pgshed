@@ -17,12 +17,28 @@ public class JobRegistrar(IServiceScopeFactory serviceScopeFactory) : IHostedSer
         {
             await using var command = connection.CreateCommand();
 
-            command.CommandText = $@"SELECT cron.schedule(@jobName, @cronExpression, 
-                                    $$
-                                        INSERT INTO pgscheduler_jobs (name) VALUES ('{job.Name}');
-                                        NOTIFY job_invoked, '{job.Name}';
-                                    $$)
-                                    ";
+            // Use server-side quoting (format(..., %L)) to safely embed the job name
+            // into the scheduled DO block. This avoids client-side string
+            // interpolation and prevents SQL injection via job.Name.
+            command.CommandText = @"SELECT cron.schedule(@jobName, @cronExpression,
+                format(
+                    $$
+                        DO $do$
+                        DECLARE _id bigint;
+                        DECLARE _payload text;
+                        BEGIN
+                            INSERT INTO pgscheduler_jobs (name)
+                            VALUES (%L)
+                            RETURNING id INTO _id;
+
+                            _payload := %L || _id::text;
+                            EXECUTE format('NOTIFY job_invoked, %%L', _payload);
+                        END
+                        $do$;
+                    $$, @jobName, @jobName || ':'
+                )
+            );";
+
             command.Parameters.AddWithValue("jobName", job.Name);
             command.Parameters.AddWithValue("cronExpression", job.CronExpression);
 
